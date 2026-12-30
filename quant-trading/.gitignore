@@ -1,5 +1,6 @@
 data/*
 !data/README.md
 state/*
+!state/paper.db
 __pycache__/
 .pytest_cache/

@@ -20,6 +20,7 @@ python -m qtrade.cli update --split novo.txt                    # inclua a últi
 | Ação | Comando |
 |---|---|
 | Refazer o backtest | `python -m qtrade.research` |
+| Ver sinais do dia antes de processar | `python -m qtrade.cli signals --day AAAA-MM-DD` |
 | Processar um pregão fechado | `python -m qtrade.cli step --day AAAA-MM-DD --research state/research.json` |
 | Resumo diário | `python -m qtrade.cli status` |
 | **Pausar** (bloqueia entradas, mantém stops) | `python -m qtrade.cli pause` / `resume` |
