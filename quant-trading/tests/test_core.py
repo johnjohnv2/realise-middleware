@@ -227,3 +227,15 @@ def test_deterioration_pauses(tmp_path):
     for i in range(20):
         t._monitor(i); assert not t.s.get("paused"); t.s.log(i, "resultado", "A", r=-.5)
     t._monitor(21); assert t.om.blocked() == "entradas pausadas"
+def test_v2_rules_have_no_lookahead_and_exit_next_open(monkeypatch):
+    from qtrade import research as R1, research_v2 as R2
+    full = {s: frame(700, seed=i) for i, s in enumerate("ABCDEF")}; cut = full["A"].index[600]
+    def run(data):
+        monkeypatch.setattr(R1, "D", data); monkeypatch.setattr(R1, "F", {s: S.features(d) for s, d in data.items()}); R2.C.clear(); return {g: R2.rules(g) for g in R2.GRID}
+    part = run({s: d.iloc[:600] for s, d in full.items()}); al = run(full)
+    for g in R2.GRID:
+        for s in full:
+            for j in (0, 1): assert al[g][s][j].iloc[:590].equals(part[g][s][j].iloc[:590]), g      # margem: calendário do fim do mês
+    d = full["A"]; sg = pd.Series(False, d.index); sg.iloc[300] = True; x = pd.Series(False, d.index); x.iloc[303] = True
+    t = simulate_trades("A", d, pd.Series(50., d.index).clip(upper=d.close * .2), sg, 2.5, 2.5, C, d.index[0], d.index[-1], exit_sig=x, max_hold=10)
+    assert t.reason[0] == "regra" and t.exit_date[0] == d.index[304]; R2.C.clear()

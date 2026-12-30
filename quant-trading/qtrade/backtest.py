@@ -6,21 +6,23 @@ from .risk import NavTracker, Position, RiskManager
 from .signals import MAX_HOLD
 
 
-def simulate_trades(sym, df, atr, sig, k, rr, costs, start, end, min_rr=2.0, mult=1):
+def simulate_trades(sym, df, atr, sig, k, rr, costs, start, end, min_rr=2.0, mult=1, exit_sig=None, max_hold=MAX_HOLD):
     """Sinal no fechamento t, entrada na abertura t+1. Uma operação por vez no ativo.
     Embargo: não entra se o prazo máximo ultrapassar o fim da amostra."""
     o, h, l, dv = (df[c].to_numpy() for c in ("open", "high", "low", "dividend"))
+    xs = exit_sig.to_numpy() if exit_sig is not None else np.zeros(len(df), bool)   # saída por regra: fecha em j-1, sai na abertura de j
     a, s, dates, out = atr.to_numpy(), sig.to_numpy(), df.index, []
     last = dates.searchsorted(pd.Timestamp(end), "right") - 1
     t = dates.searchsorted(pd.Timestamp(start))
-    while t + 1 + MAX_HOLD <= last:
+    while t + 1 + max_hold <= last:
         if not s[t]: t += 1; continue
         i = t + 1; entry = buy_price(o[i], costs, mult); stop = entry - k * a[t]; target = entry + rr * k * a[t]
         if stop <= 0 or net_reward_risk(entry, stop, target, costs, mult) < min_rr: t += 1; continue
         risk = entry - sell_price(stop, costs, True, mult); div = 0.; j = i
         while True:
             if j > i: div += dv[j]
-            if j == i + MAX_HOLD: raw, why = o[j], "prazo"; break
+            if j == i + max_hold: raw, why = o[j], "prazo"; break
+            if j > i and xs[j - 1]: raw, why = o[j], "regra"; break
             x = exit_check(o[j], h[j], l[j], stop, target, j == i)
             if x: raw, why = x; break
             j += 1
@@ -30,7 +32,7 @@ def simulate_trades(sym, df, atr, sig, k, rr, costs, start, end, min_rr=2.0, mul
     return pd.DataFrame(out, columns=["symbol", "signal_date", "entry_date", "exit_date", "entry", "exit", "r", "reason", "bars"])
 
 
-def simulate_portfolio(data, feats, sigs, groups, k, rr, cfg, start, end, equity0=None, score=None, dd_cooldown=60):
+def simulate_portfolio(data, feats, sigs, groups, k, rr, cfg, start, end, equity0=None, score=None, dd_cooldown=60, exits=None, max_hold=MAX_HOLD):
     """Carteira diária. Prioridade: score (maior primeiro), depois maior liquidez.
     Após o drawdown máximo, a revisão humana é representada por pausa de `dd_cooldown` pregões e novo pico."""
     costs, rm = cfg["costs"], RiskManager(cfg)
@@ -38,6 +40,7 @@ def simulate_portfolio(data, feats, sigs, groups, k, rr, cfg, start, end, equity
     cal = cal[(cal >= start) & (cal <= end)]
     A = {s: {c: d[c].reindex(cal).to_numpy() for c in ("open", "high", "low", "close", "dividend")} for s, d in data.items()}
     S = {s: sigs[s].reindex(cal, fill_value=False).to_numpy() for s in data}
+    X = {s: exits[s].reindex(cal, fill_value=False).to_numpy() if exits else np.zeros(len(cal), bool) for s in data}
     atr = {s: feats[s].atr.reindex(cal).to_numpy() for s in data}; liq = {s: feats[s].dollar_vol.reindex(cal).to_numpy() for s in data}
     rets = pd.DataFrame({s: d.close.pct_change() for s, d in data.items()}).reindex(cal)
     cash = eq = float(equity0 or cfg["capital"]["paper_initial_equity"]); nav = NavTracker(eq)
@@ -49,7 +52,7 @@ def simulate_portfolio(data, feats, sigs, groups, k, rr, cfg, start, end, equity
             if A[s]["dividend"][i] > 0: cash += p.qty * A[s]["dividend"][i]
             if A[s]["open"][i] == A[s]["open"][i]: p.price = A[s]["open"][i]
         nav.mark(cash + sum(p.value for p in pos.values())); eq = nav.nav * nav.units
-        for s in [s for s in pos if i - meta[s][0] >= MAX_HOLD and A[s]["open"][i] == A[s]["open"][i]]:   # prazo: sai na abertura
+        for s in [s for s in pos if (i - meta[s][0] >= max_hold or (i > meta[s][0] and X[s][i - 1])) and A[s]["open"][i] == A[s]["open"][i]]:   # prazo: sai na abertura
             p = pos.pop(s); px = sell_price(A[s]["open"][i], costs); cash += p.qty * px
             cost_paid += p.qty * (A[s]["open"][i] - px); trades.append((s, meta[s][1], d, p.qty * (px - p.entry), "prazo"))
         if "drawdown máximo" in rm.halts(nav) and pause == 0: pause = dd_cooldown
