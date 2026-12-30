@@ -1,6 +1,6 @@
 # Sistema quantitativo: pesquisa e paper trading
 
-**Situação:** em pesquisa. O setup foi [reprovado na validação](reports/BACKTEST.md). Não existe código capaz de enviar ordem real.
+**Situação:** em pesquisa. As duas rodadas foram reprovadas na validação: [rodada 1](reports/BACKTEST.md) e [rodada 2](reports/BACKTEST_V2.md). Não existe código capaz de enviar ordem real.
 
 Leia também: [auditoria e pesquisa](docs/AUDITORIA_E_PESQUISA.md) e [critérios fixados antes do teste](docs/PREREGISTRO.md).
 
@@ -19,7 +19,7 @@ python -m qtrade.cli update --split novo.txt                    # inclua a últi
 ## Usar
 | Ação | Comando |
 |---|---|
-| Refazer o backtest | `python -m qtrade.research` |
+| Refazer o backtest | `python -m qtrade.research` e `python -m qtrade.research_v2` |
 | Ver sinais do dia antes de processar | `python -m qtrade.cli signals --day AAAA-MM-DD` |
 | Processar um pregão fechado | `python -m qtrade.cli step --day AAAA-MM-DD --research state/research.json` |
 | Resumo diário | `python -m qtrade.cli status` |
