@@ -60,6 +60,20 @@ def import_daily(split_files, outdir):
     return manifest
 
 
+def append_daily(files, outdir):
+    """Acrescenta barras novas. Exige sobreposição idêntica: se um split mudou o histórico, falha e pede reimportação."""
+    new, out, old = {}, {}, load_daily(outdir)
+    for f in files: new.update(_bars(f))
+    for s, n in new.items():
+        n = n.assign(dividend=0.0); n.index = n.index.tz_localize(None).normalize(); n.index.name = "date"; o = old[s]
+        both = n.index.intersection(o.index)
+        if len(both) == 0: raise DataError(f"{s}: baixe também a última barra já gravada, para conferência")
+        if ((n.close[both] / o.close[both] - 1).abs() > .005).any(): raise DataError(f"{s}: histórico mudou (split?); reimporte tudo")
+        out[s] = clean(pd.concat([o, n[n.index > o.index[-1]]]))[0]
+    for s, d in out.items(): d.to_csv(Path(outdir) / f"{s}.csv")   # só grava se todos passaram
+    return {s: str(d.index[-1].date()) for s, d in out.items()}
+
+
 def load_daily(outdir, symbols=None):
     out = {}
     for p in sorted(Path(outdir).glob("*.csv")):

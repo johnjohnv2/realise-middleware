@@ -208,3 +208,22 @@ def test_paper_blocks_without_research(tmp_path, monkeypatch):
     c = copy.deepcopy(CFG); c["universe"] = {"A": "g"}; d = frame(400); d.index = pd.bdate_range(end="2027-01-19", periods=400)
     monkeypatch.setattr("qtrade.paper.signal", lambda x, f, n: pd.Series(True, x.index)); t = PaperTrader(Store(tmp_path / "p.db"), c, Sessions(config.ROOT / "config/sessions.json"), {"setup": "pullback", "k": 2.5, "rr": 2.5}, None)
     r = t.step(date(2027, 1, 19), {"A": d}, {}, MAC, datetime(2027, 1, 19, 22, tzinfo=timezone.utc)); assert r["novas_ordens"] == 0 and "ausente" in t.summary()["rejeitadas"][0]["motivos"][0]
+def _mcp(path, sym, rows):
+    path.write_text(json.dumps({"data": {"results": [{"symbol": sym, "bars": [dict(begins_at=f"{a}T00:00:00Z", open_price=str(c), high_price=str(c), low_price=str(c), close_price=str(c), volume=1, **k) for a, c, k in rows]}]}})); return path
+def test_import_append_and_split_detection(tmp_path):
+    a = _mcp(tmp_path / "a.txt", "A", [("2026-01-05", 10, {}), ("2026-01-06", 11, {}), ("2026-01-07", 11, {"interpolated": True})]); o = tmp_path / "d"
+    assert D.import_daily([a], o)["A"]["rows"] == 2
+    b = _mcp(tmp_path / "b.txt", "A", [("2026-01-06", 11, {}), ("2026-01-07", 12, {})]); D.append_daily([b], o); assert len(D.load_daily(o)["A"]) == 3
+    c = _mcp(tmp_path / "c.txt", "A", [("2026-01-07", 6, {}), ("2026-01-08", 6, {})])
+    with pytest.raises(D.DataError): D.append_daily([c], o)
+def test_paper_waits_for_missing_bars_and_refuses_late_entry(tmp_path, monkeypatch):
+    c = copy.deepcopy(CFG); c["universe"] = {"A": "g"}; d = frame(400); d.index = pd.bdate_range(end="2027-01-19", periods=400); ses = Sessions(config.ROOT / "config/sessions.json")
+    monkeypatch.setattr("qtrade.paper.signal", lambda x, f, n: pd.Series(True, x.index)); t = PaperTrader(Store(tmp_path / "p.db"), c, ses, {"setup": "pullback", "k": 2.5, "rr": 2.5}, None); n = datetime(2027, 1, 19, 22, tzinfo=timezone.utc)
+    assert t.step(date(2027, 1, 19), {"A": d.iloc[:-1]}, {}, MAC, n)["status"] == "aguardando barras do dia" and t.s.get("last_day") is None
+    p = packet(); n += timedelta(hours=20); p["collected_at"] = (n - timedelta(hours=1)).isoformat()
+    assert t.step(date(2027, 1, 19), {"A": d}, {"A": p}, MAC, n)["novas_ordens"] == 0 and "processado depois da abertura seguinte" in t.summary()["rejeitadas"][0]["motivos"]
+def test_deterioration_pauses(tmp_path):
+    t = PaperTrader(Store(tmp_path / "p.db"), CFG, None, {}, {"ci_low": -.1})
+    for i in range(20):
+        t._monitor(i); assert not t.s.get("paused"); t.s.log(i, "resultado", "A", r=-.5)
+    t._monitor(21); assert t.om.blocked() == "entradas pausadas"

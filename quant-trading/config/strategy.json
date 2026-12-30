@@ -1,0 +1,14 @@
+{
+ "_nota": "Escolhida no desenvolvimento e REPROVADA na validação. Roda só em paper, como observação.",
+ "strategy": {
+  "setup": "rsi_recovery",
+  "k": 2.5,
+  "rr": 4.0
+ },
+ "edge": {
+  "expectancy_r": 0.3574488193646401,
+  "ci_low": -0.1323869448224617,
+  "n": 120,
+  "approved": false
+ }
+}

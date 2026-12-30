@@ -20,7 +20,8 @@ def init():
 def trades(g, per, costs=None, mult=1, data=None, sigs=None, feats=None):
     s, k, r = g; data = data or D; feats = feats or F; costs = costs or CFG["costs"]
     x = [B.simulate_trades(a, d, feats[a].atr, sigs[a] if sigs else S.signal(d, feats[a], s), k, r, costs, *per, CFG["risk"]["min_net_reward_risk"], mult) for a, d in data.items()]
-    return pd.concat([t for t in x if len(t)], ignore_index=True).sort_values("entry_date", ignore_index=True)
+    x = [t for t in x if len(t)] or x[:1]                 # nenhum trade: devolve tabela vazia
+    return pd.concat(x, ignore_index=True).sort_values("entry_date", ignore_index=True)
 
 
 def portfolio(g, per, cfg=CFG, score=None):

@@ -1,4 +1,4 @@
-"""python -m qtrade.cli {import|step|status|pause|resume|stop|start|gate}"""
+"""python -m qtrade.cli {import|update|step|status|pause|resume|stop|start|gate}"""
 import argparse, json
 from datetime import date, datetime, timezone
 from . import config, data as D
@@ -18,10 +18,12 @@ def trader(cfg):
 def main(argv=None):
     a = argparse.ArgumentParser(); sp = a.add_subparsers(dest="cmd", required=True)
     i = sp.add_parser("import"); i.add_argument("--split", nargs="+", required=True)
+    i = sp.add_parser("update"); i.add_argument("--split", nargs="+", required=True)
     s = sp.add_parser("step"); s.add_argument("--day", required=True); s.add_argument("--research", default=str(R / "state/research.json"))
     for c in ("status", "pause", "resume", "stop", "start", "gate"): sp.add_parser(c)
     x = a.parse_args(argv); cfg = config.load(); now = datetime.now(timezone.utc)
     if x.cmd == "import": out = D.import_daily(x.split, R / "data")
+    elif x.cmd == "update": out = D.append_daily(x.split, R / "data")
     elif x.cmd == "gate": out = {"modo_real": "BLOQUEADO", "motivos": config.live_blockers(cfg, json.loads((R / "config/capabilities.json").read_text()))}
     else:
         t = trader(cfg)

@@ -54,6 +54,8 @@ class PaperTrader:
         if not self.ses.is_open(day): return {"status": "sem pregão"}
         if now < datetime.combine(day, time(16, 15), NY): return {"status": "pregão ainda não fechou"}
         stale = sorted(s for s in self.cfg["universe"] if s not in data or d not in data[s].index)
+        late = now >= datetime.combine(self.ses.next(day), time(9, 30), NY)
+        if stale and not late: return {"status": "aguardando barras do dia", "ativos": stale}
         held = set(self.b.positions()) | {o["symbol"] for o in self.s.orders("OPEN")}
         if held & set(stale):                                   # não avança o estado sem dados do que já está aberto
             self.s.log(ts, "NAO_OPERAR", "", motivo="faltam barras de ativos em carteira", ativos=sorted(held & set(stale))); return {"status": "dados ausentes de posições"}
@@ -63,7 +65,8 @@ class PaperTrader:
         if day.weekday() == 0 or not self.s.get("last_day") or day.isocalendar()[1] != datetime.fromisoformat(self.s.get("last_day")).isocalendar()[1]: t.new_week()
         self._fills(day, d, data, ts, t); self._exits(day, d, data, ts)
         t.mark(self.b.equity()); self.s.set("nav", t.__dict__); self.s.set("expected", self.b.positions())
-        n = self._entries(day, d, {s: x for s, x in data.items() if s not in stale}, stale, research, macro, now, t)
+        self._monitor(ts)
+        n = self._entries(day, d, {s: x for s, x in data.items() if s not in stale}, stale, research, macro, now, t, late)
         self.s.set("last_day", str(day)); return {"status": "ok", "novas_ordens": n, "patrimonio": round(self.b.equity(), 2)}
 
     def _fills(self, day, d, data, ts, t):
@@ -95,10 +98,11 @@ class PaperTrader:
                        custos=v["cost"] + v["qty"] * (x[0] - px), risco_previsto=v["risk"], hipotese="a confirmar com amostra; não inferir causa de um único resultado")
         self.s.set("pb", st)
 
-    def _entries(self, day, d, data, stale, research, macro, now, t):
+    def _entries(self, day, d, data, stale, research, macro, now, t, late=False):
         ts, nxt = now.isoformat(), self.ses.next(day); horizon = nxt + timedelta(days=int(MAX_HOLD * 7 / 5) + 3); n = 0; cands = []
         for s in stale: self._reject(ts, s, d, {}, ["sem barra fechada do dia"])
         feats = {s: features(x) for s, x in data.items()}
+        self.s.log(ts, "varredura", "", dados_ate=str(d.date()), regimes={s: f.regime.iloc[-1] for s, f in feats.items()}, setup=self.st["setup"], versao=STRATEGY_VERSION)
         for s, x in data.items():
             if signal(x, feats[s], self.st["setup"]).iloc[-1]: cands.append(s)
         rets = pd.DataFrame({s: x.close.pct_change() for s, x in data.items()}).tail(60)
@@ -110,6 +114,7 @@ class PaperTrader:
             f = feats[s].iloc[-1]; g = self.cfg["universe"][s]; c = float(data[s].close.iloc[-1]); entry = buy_price(c, self.cfg["costs"])
             stop = entry - self.st["k"] * f.atr; target = entry + self.st["rr"] * self.st["k"] * f.atr
             why = check_research(research.get(s), s, now, horizon, self.cfg); mw, factor = check_macro(macro, g, nxt, self.cfg); why += mw
+            if late: why.append("processado depois da abertura seguinte")
             if f.dollar_vol < self.cfg["data"]["min_dollar_volume_20d"]: why.append("liquidez insuficiente")
             sig = {k: round(float(f[k]), 4) for k in ("rsi", "macd_hist", "relvol", "atr", "ema21", "ema50", "ema200")} | {"regime": f.regime, "setup": self.st["setup"]}
             if why: self._reject(ts, s, d, sig, why); continue
@@ -123,6 +128,12 @@ class PaperTrader:
                        motivo=f"{self.st['setup']} em regime de alta; {z.reasons[0]}", risco_previsto=z.risk, status_setup="aprovado" if self.edge and self.edge.get("approved") else "EM PESQUISA")
             if r == "enviada": n += 1; pending.append(Position(s, z.qty, entry, stop, target, g))
         return n
+
+    def _monitor(self, ts, window=20):
+        """Deterioração: média das últimas `window` operações abaixo do IC da validação pausa as entradas. Só uma pessoa retoma."""
+        r = [json.loads(x["body"])["r"] for x in self.s.db.execute("select body from journal where kind='resultado' order by n desc limit ?", (window,))]
+        if self.edge and len(r) == window and sum(r) / window < self.edge["ci_low"] and not self.s.get("paused"):
+            self.s.log(ts, "ALERTA_deterioracao", "", media_r=sum(r) / window, limite=self.edge["ci_low"]); self.om.pause(ts)
 
     def _reject(self, ts, s, d, sig, why): self.s.log(ts, "NAO_OPERAR", s, dados_ate=str(d.date()), sinais=sig, motivos=why, versao=STRATEGY_VERSION)
 
