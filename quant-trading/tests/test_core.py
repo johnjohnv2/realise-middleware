@@ -213,7 +213,7 @@ def _mcp(path, sym, rows):
 def test_import_append_and_split_detection(tmp_path):
     a = _mcp(tmp_path / "a.txt", "A", [("2026-01-05", 10, {}), ("2026-01-06", 11, {}), ("2026-01-07", 11, {"interpolated": True})]); o = tmp_path / "d"
     assert D.import_daily([a], o)["A"]["rows"] == 2
-    b = _mcp(tmp_path / "b.txt", "A", [("2026-01-06", 11, {}), ("2026-01-07", 12, {})]); D.append_daily([b], o); assert len(D.load_daily(o)["A"]) == 3
+    b = _mcp(tmp_path / "b.txt", "A", [("2026-01-06", 11.02, {}), ("2026-01-07", 12, {})]); D.append_daily([b], o); assert list(D.load_daily(o)["A"].close) == [10, 11.02, 12]   # valor revisado prevalece
     c = _mcp(tmp_path / "c.txt", "A", [("2026-01-07", 6, {}), ("2026-01-08", 6, {})])
     with pytest.raises(D.DataError): D.append_daily([c], o)
 def test_paper_waits_for_missing_bars_and_refuses_late_entry(tmp_path, monkeypatch):
