@@ -1,0 +1,17 @@
+{
+ "collected_at": "2026-12-30T03:30:00+00:00",
+ "coverage_from": "2026-12-30",
+ "coverage_until": "2027-03-31",
+ "scope": "FOMC (decisões), CPI e Employment Situation dos EUA. Não cobre PIB, PCE, BCE, BoJ nem eventos não agendados.",
+ "sources": ["https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm", "https://www.bls.gov/schedule/news_release/empsit.htm", "https://www.bls.gov/schedule/news_release/cpi.htm"],
+ "events": [
+  {"date": "2027-01-08", "name": "Employment Situation", "impact": "high", "groups": ["*"]},
+  {"date": "2027-01-13", "name": "CPI", "impact": "high", "groups": ["*"]},
+  {"date": "2027-01-27", "name": "FOMC", "impact": "high", "groups": ["*"]},
+  {"date": "2027-02-05", "name": "Employment Situation", "impact": "high", "groups": ["*"]},
+  {"date": "2027-02-11", "name": "CPI", "impact": "high", "groups": ["*"]},
+  {"date": "2027-03-05", "name": "Employment Situation", "impact": "high", "groups": ["*"]},
+  {"date": "2027-03-10", "name": "CPI", "impact": "high", "groups": ["*"]},
+  {"date": "2027-03-17", "name": "FOMC", "impact": "high", "groups": ["*"]}
+ ]
+}

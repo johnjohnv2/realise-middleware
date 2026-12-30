@@ -1,0 +1,5 @@
+data/*
+!data/README.md
+state/*
+__pycache__/
+.pytest_cache/

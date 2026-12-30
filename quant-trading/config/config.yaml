@@ -1,0 +1,63 @@
+# Sistema de pesquisa e simulação. Valores só podem ser REDUZIDOS aqui:
+# os tetos estão em qtrade/config.py e a carga falha se forem ultrapassados.
+MODE: paper                  # paper | live (live é recusado: não existe adaptador real)
+LIVE_TRADING_ENABLED: false
+REQUIRE_APPROVAL: true
+
+capital:
+  paper_initial_equity: 10000   # valor genérico; NÃO representa saldo real
+universe:                       # grupo = bloco usado no limite de concentração
+  SPY: us_equity
+  QQQ: us_equity
+  IWM: us_equity
+  DIA: us_equity
+  XLK: us_equity
+  XLF: us_equity
+  XLE: us_equity
+  XLV: us_equity
+  XLI: us_equity
+  XLP: us_equity
+  XLY: us_equity
+  XLU: us_equity
+  XLB: us_equity
+  SMH: us_equity
+  XBI: us_equity
+  VNQ: us_equity
+  EFA: intl_equity
+  EEM: intl_equity
+  GLD: metals
+  SLV: metals
+  TLT: bonds
+  IEF: bonds
+  LQD: bonds
+  HYG: bonds
+risk:
+  risk_per_trade: 0.005         # 0,5% do patrimônio do agente (teto no código: 1%)
+  max_total_open_risk: 0.03     # soma dos riscos abertos + pendentes
+  max_asset_exposure: 0.25
+  max_group_exposure: 0.50
+  max_portfolio_exposure: 1.00  # sem alavancagem
+  max_positions: 8
+  max_correlation: 0.85         # correlação de 60 dias com posição aberta
+  daily_loss_limit: 0.02
+  weekly_loss_limit: 0.04
+  max_drawdown: 0.10
+  min_net_reward_risk: 2.0
+  quantity_increment: 1         # OCO da Robinhood só aceita cotas inteiras
+costs:                          # hipóteses, em pontos-base por lado
+  spread_slippage_bps: 5
+  stop_extra_slippage_bps: 5
+  sell_fee_bps: 0.3
+data:
+  max_quote_age_seconds: 60
+  max_price_divergence: 0.005
+  max_spread_bps: 15
+  min_dollar_volume_20d: 20000000
+events:
+  research_max_age_hours: 24
+  macro_block_days_ahead: 0     # 0 = bloqueia o próprio dia do evento
+  macro_reduce_days_ahead: 3    # evento próximo: metade do risco
+  macro_reduce_factor: 0.5
+approval:
+  ttl_seconds: 300
+  max_price_drift: 0.003
