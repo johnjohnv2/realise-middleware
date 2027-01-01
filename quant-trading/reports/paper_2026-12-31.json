@@ -1,0 +1,13 @@
+{
+ "ultimo_pregao": "2026-12-31",
+ "patrimonio": 10000,
+ "retorno": 0.0,
+ "exposicao": 0.0,
+ "drawdown": 0.0,
+ "risco_aberto": 0,
+ "operacoes_fechadas": 0,
+ "r_medio": null,
+ "custos": 0,
+ "bloqueio": null,
+ "rejeitadas": []
+}
